@@ -485,6 +485,7 @@ window.APPCHECK_DEBUG = false;
       boothSize: '',
       boothLayout: 'medium',
       boothStyle: '',
+      optimaRequired: false,
       boothRentalCost: '',
       boothRentalYear: new Date().getFullYear(),
       boothSetupCost: '',
@@ -1342,7 +1343,7 @@ window.APPCHECK_DEBUG = false;
   // workbook is naturally "separated by year". Amounts export as raw numbers (USD)
   const EXPORT_COLS = [
     { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
-    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 28 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
+    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 28 }, { wch: 15 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
     { wch: 14 }, { wch: 17 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 40 }
   ];
   function exportRowFor(s, a) {
@@ -1358,6 +1359,7 @@ window.APPCHECK_DEBUG = false;
         'Booth size': a.boothSize || '',
         'Booth layout': a.boothLayout || '',
         'Booth style': a.boothStyle || '',
+        'Optima display': a.optimaRequired ? 'Yes' : 'No',
         'Reps': (a.reps || []).map(repName).join(', '),
         'Booth rental ($)': num(a.boothRentalCost),
         'Booth setup ($)': num(a.boothSetupCost),
@@ -1497,6 +1499,7 @@ window.APPCHECK_DEBUG = false;
             boothNumber: String(get(['booth #', 'booth number', 'booth'])).trim(),
             boothSize: String(get(['booth size'])).trim(),
             boothStyle: String(get(['booth style'])).trim(),
+            optimaRequired: /^(yes|y|true|1|x)$/i.test(String(get(['optima display', 'optima required', 'optima'])).trim()),
             boothLayout: get(['booth layout', 'layout']) ? importParseLayout(get(['booth layout', 'layout'])) : '',
             repsRaw: String(get(['reps', 'rep', 'representatives'])).trim(),
             boothRentalCost: importNum(get(['booth rental ($)', 'booth rental', 'rental'])),
@@ -1574,6 +1577,7 @@ window.APPCHECK_DEBUG = false;
       if (p.boothSize) a.boothSize = p.boothSize;
       if (p.boothLayout) a.boothLayout = p.boothLayout;
       if (p.boothStyle) a.boothStyle = p.boothStyle;
+      if (p.optimaRequired) a.optimaRequired = true;
       if (p.repsRaw) a.reps = resolveReps(p.repsRaw);
       if (p.boothRentalCost !== '') a.boothRentalCost = p.boothRentalCost;
       if (p.boothSetupCost !== '') a.boothSetupCost = p.boothSetupCost;
@@ -1793,6 +1797,7 @@ window.APPCHECK_DEBUG = false;
           ${latest ? `<span class="status-badge ${latest.status||'planned'}">${(latest.status||'planned').replace('-', ' ')}</span>` : ''}
           ${latest && latest.boothNumber ? `<span class="pill">Booth ${esc(latest.boothNumber)}</span>` : ''}
           ${latest && latest.boothLayout ? `<span class="pill">${esc(latest.boothLayout)}</span>` : ''}
+          ${latest && latest.optimaRequired ? `<span class="pill cyan"><i class="ti ti-check" style="font-size:11px"></i> Optima display</span>` : ''}
           ${show.attendances.length > 1 ? `<span class="pill">${show.attendances.length} years tracked</span>` : ''}
         </div>
         ${repsList ? `<p style="font-size:12px;color:var(--text-muted);margin:0;">Reps: ${esc(repsList)}</p>` : ''}
@@ -1923,6 +1928,14 @@ window.APPCHECK_DEBUG = false;
               <option value="" ${!att.boothStyle?'selected':''}>— Select a booth style —</option>
               ${BOOTH_STYLES.map(b => `<option value="${esc(b)}" ${att.boothStyle===b?'selected':''}>${esc(b)}</option>`).join('')}
               ${att.boothStyle && !BOOTH_STYLES.includes(att.boothStyle) ? `<option value="${esc(att.boothStyle)}" selected>${esc(att.boothStyle)}</option>` : ''}
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Optima Display</label>
+            <select id="f-optima" data-att="${att.id}">
+              <option value="no" ${!att.optimaRequired?'selected':''}>No</option>
+              <option value="yes" ${att.optimaRequired?'selected':''}>Yes</option>
             </select>
           </div>
 
@@ -2336,6 +2349,12 @@ window.APPCHECK_DEBUG = false;
     bindAtt('f-status', 'status');
     bindAtt('f-layout', 'boothLayout');
     bindAtt('f-boothstyle', 'boothStyle');
+    const optimaBox = document.getElementById('f-optima');
+    if (optimaBox) optimaBox.addEventListener('change', (e) => {
+      const s = getModalShow(); if (!s) return;
+      const a = s.attendances.find(a => a.id === optimaBox.getAttribute('data-att')); if (!a) return;
+      a.optimaRequired = e.target.value === 'yes';
+    });
     bindAtt('f-boothnum', 'boothNumber');
     bindAtt('f-boothsize', 'boothSize');
     bindAtt('f-rental', 'boothRentalCost');
