@@ -202,7 +202,7 @@
   .plan-sort-toggle:hover { background: #f0f3f5; }
   .plan-list { display: flex; flex-direction: column; gap: 8px; }
   .plan-row {
-    display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px 100px 28px; align-items: center; gap: 14px;
+    display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px minmax(150px,1fr) 100px 28px; align-items: center; gap: 14px;
     padding: 13px 16px; background: var(--card-bg); border: 1px solid var(--border);
     border-left: 4px solid var(--cyan); border-radius: var(--radius); cursor: pointer;
     box-shadow: var(--shadow-sm); transition: all .12s ease;
@@ -215,7 +215,7 @@
   .plan-name { font-size: 15px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 8px; }
   .plan-yearpill { font-size: 11px; font-weight: 700; background: rgba(0,176,219,0.12); color: var(--cyan-dark); padding: 1px 7px; border-radius: 10px; }
   .plan-loc { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px 100px 28px; gap: 14px; margin-bottom: 6px; }
+  .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px minmax(150px,1fr) 100px 28px; gap: 14px; margin-bottom: 6px; }
   .plan-head > :last-child { text-align: center; }
   .plan-status-icon { display: inline-flex; justify-self: center; line-height: 0; }
   .plan-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 0 0 8px 4px; }
@@ -422,6 +422,17 @@ window.APPCHECK_DEBUG = false;
   let viewMode = 'planning'; // 'planning' | 'cards' | 'timeline'
   let planningYear = new Date().getFullYear(); // 'all' or a year number
   let planningYearChosen = false; // true once the user clicks a year tab; until then we auto-pick a sensible default
+  const BOOTH_CONFIG_URL = 'https://financiereacteon-my.sharepoint.com/personal/david_teter_acteongroup_com/Documents/1.%20NAM%20MARKETING/07%20EVENTS%20%26%20EDUCATION/TRADE%20SHOWS%20%26%20EVENTS/Trade%20Show%20Booth%20Configurations.pptx';
+  const BOOTH_STYLES = [
+    'Portable popup w/counter',
+    '10x10 wall + single counter',
+    '10x10 wall + single wet counter',
+    '10x20 wall + double counter',
+    '10x20 wall + double wet counter',
+    '10x20 wall + triple counter',
+    '10x20 wall + triple wet counter',
+    '2 towers + wet demo station'
+  ];
   let planStatuses = new Set(); // empty = all statuses
   let planSortDir = 'asc'; // 'asc' = earliest date first, 'desc' = latest first
   let toastMsg = null;
@@ -473,6 +484,7 @@ window.APPCHECK_DEBUG = false;
       boothNumber: '',
       boothSize: '',
       boothLayout: 'medium',
+      boothStyle: '',
       boothRentalCost: '',
       boothRentalYear: new Date().getFullYear(),
       boothSetupCost: '',
@@ -1330,7 +1342,7 @@ window.APPCHECK_DEBUG = false;
   // workbook is naturally "separated by year". Amounts export as raw numbers (USD)
   const EXPORT_COLS = [
     { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
-    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
+    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 28 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
     { wch: 14 }, { wch: 17 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 40 }
   ];
   function exportRowFor(s, a) {
@@ -1345,6 +1357,7 @@ window.APPCHECK_DEBUG = false;
         'Booth #': a.boothNumber || '',
         'Booth size': a.boothSize || '',
         'Booth layout': a.boothLayout || '',
+        'Booth style': a.boothStyle || '',
         'Reps': (a.reps || []).map(repName).join(', '),
         'Booth rental ($)': num(a.boothRentalCost),
         'Booth setup ($)': num(a.boothSetupCost),
@@ -1483,6 +1496,7 @@ window.APPCHECK_DEBUG = false;
             endDate: importParseDate(get(['end date', 'end'])),
             boothNumber: String(get(['booth #', 'booth number', 'booth'])).trim(),
             boothSize: String(get(['booth size'])).trim(),
+            boothStyle: String(get(['booth style'])).trim(),
             boothLayout: get(['booth layout', 'layout']) ? importParseLayout(get(['booth layout', 'layout'])) : '',
             repsRaw: String(get(['reps', 'rep', 'representatives'])).trim(),
             boothRentalCost: importNum(get(['booth rental ($)', 'booth rental', 'rental'])),
@@ -1559,6 +1573,7 @@ window.APPCHECK_DEBUG = false;
       if (p.boothNumber) a.boothNumber = p.boothNumber;
       if (p.boothSize) a.boothSize = p.boothSize;
       if (p.boothLayout) a.boothLayout = p.boothLayout;
+      if (p.boothStyle) a.boothStyle = p.boothStyle;
       if (p.repsRaw) a.reps = resolveReps(p.repsRaw);
       if (p.boothRentalCost !== '') a.boothRentalCost = p.boothRentalCost;
       if (p.boothSetupCost !== '') a.boothSetupCost = p.boothSetupCost;
@@ -1719,12 +1734,13 @@ window.APPCHECK_DEBUG = false;
           <div class="plan-cell" title="${esc(email)}">${email ? `<a href="mailto:${esc(email)}" onclick="event.stopPropagation()">${esc(email)}</a>` : '—'}</div>
           <div class="plan-cell">${esc(a.boothSize || '') || '—'}</div>
           <div class="plan-cell">${esc(a.boothNumber || '') || '—'}</div>
+          <div class="plan-cell" title="${esc(a.boothStyle || '')}">${esc(a.boothStyle || '') || '—'}</div>
           <span class="pill type-${showType(show)}">${esc(typeLabel(showType(show)))}</span>
           <span class="plan-status-icon" title="${esc(st.replace("-"," "))}" aria-label="${esc(st.replace("-"," "))}">${statusIconSvg(st)}</span>
         </div>`;
     }).join('');
 
-    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Type</span><span title="Status"></span></div>`;
+    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Booth style</span><span>Type</span><span title="Status"></span></div>`;
     return yearTabs + summary + legend + head + `<div class="plan-list">${list}</div>`;
   }
 
@@ -1899,6 +1915,15 @@ window.APPCHECK_DEBUG = false;
                 <option value="not-planned" ${att.status==='not-planned'?'selected':''}>Not planned</option>
               </select>
             </div>
+          </div>
+
+          <div class="field">
+            <label style="display:flex;justify-content:space-between;align-items:center;">Booth style <a href="${BOOTH_CONFIG_URL}" target="_blank" rel="noopener" class="show-card-link" style="font-size:12px;font-weight:600;text-transform:none;letter-spacing:0"><i class="ti ti-external-link" style="font-size:12px"></i> View booth configurations</a></label>
+            <select id="f-boothstyle" data-att="${att.id}">
+              <option value="" ${!att.boothStyle?'selected':''}>— Select a booth style —</option>
+              ${BOOTH_STYLES.map(b => `<option value="${esc(b)}" ${att.boothStyle===b?'selected':''}>${esc(b)}</option>`).join('')}
+              ${att.boothStyle && !BOOTH_STYLES.includes(att.boothStyle) ? `<option value="${esc(att.boothStyle)}" selected>${esc(att.boothStyle)}</option>` : ''}
+            </select>
           </div>
 
           <div class="field-row triple">
@@ -2310,6 +2335,7 @@ window.APPCHECK_DEBUG = false;
     bindAtt('f-year', 'year', v => parseInt(v) || new Date().getFullYear());
     bindAtt('f-status', 'status');
     bindAtt('f-layout', 'boothLayout');
+    bindAtt('f-boothstyle', 'boothStyle');
     bindAtt('f-boothnum', 'boothNumber');
     bindAtt('f-boothsize', 'boothSize');
     bindAtt('f-rental', 'boothRentalCost');
