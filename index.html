@@ -202,7 +202,7 @@
   .plan-sort-toggle:hover { background: #f0f3f5; }
   .plan-list { display: flex; flex-direction: column; gap: 8px; }
   .plan-row {
-    display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 100px 110px 96px; align-items: center; gap: 14px;
+    display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px 100px 28px; align-items: center; gap: 14px;
     padding: 13px 16px; background: var(--card-bg); border: 1px solid var(--border);
     border-left: 4px solid var(--cyan); border-radius: var(--radius); cursor: pointer;
     box-shadow: var(--shadow-sm); transition: all .12s ease;
@@ -215,8 +215,13 @@
   .plan-name { font-size: 15px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 8px; }
   .plan-yearpill { font-size: 11px; font-weight: 700; background: rgba(0,176,219,0.12); color: var(--cyan-dark); padding: 1px 7px; border-radius: 10px; }
   .plan-loc { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 100px 110px 96px; gap: 14px; margin-bottom: 6px; }
-  .plan-head > :last-child { text-align: right; }
+  .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px 100px 28px; gap: 14px; margin-bottom: 6px; }
+  .plan-head > :last-child { text-align: center; }
+  .plan-status-icon { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; justify-self: center; }
+  .plan-status-icon.committed { background: var(--green-bg); color: var(--green); }
+  .plan-status-icon.planned { background: var(--amber-bg); color: var(--amber); }
+  .plan-status-icon.attended { background: rgba(0,176,219,0.15); color: var(--cyan-dark); }
+  .plan-status-icon.not-planned { background: #eef1f3; color: var(--text-muted); }
   .plan-cell { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .plan-cell a { color: var(--cyan-dark); }
   .plan-cost { font-size: 15px; font-weight: 700; color: var(--navy); text-align: right; }
@@ -1670,13 +1675,13 @@ window.APPCHECK_DEBUG = false;
           <div class="plan-cell" title="${esc(show.location || '')}">${esc(show.location) || '—'}</div>
           <div class="plan-cell" title="${esc(email)}">${email ? `<a href="mailto:${esc(email)}" onclick="event.stopPropagation()">${esc(email)}</a>` : '—'}</div>
           <div class="plan-cell">${esc(a.boothSize || '') || '—'}</div>
+          <div class="plan-cell">${esc(a.boothNumber || '') || '—'}</div>
           <span class="pill type-${showType(show)}">${esc(typeLabel(showType(show)))}</span>
-          <span class="status-badge ${st}">${st.replace('-',' ')}</span>
-          <div class="plan-cost">${fmtMoney(calcExpenses(a))}</div>
+          <span class="plan-status-icon ${st}" title="${esc(st.replace("-"," "))}" aria-label="${esc(st.replace("-"," "))}"><i class="ti ${({committed:"ti-circle-check",planned:"ti-clock",attended:"ti-flag",'not-planned':"ti-ban"})[st] || "ti-circle"}"></i></span>
         </div>`;
     }).join('');
 
-    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Type</span><span>Status</span><span>Cost</span></div>`;
+    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Type</span><span title="Status"><i class="ti ti-flag"></i></span></div>`;
     return yearTabs + summary + head + `<div class="plan-list">${list}</div>`;
   }
 
