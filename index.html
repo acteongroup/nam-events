@@ -219,7 +219,11 @@
   .plan-head > :last-child { text-align: center; }
   .plan-status-icon { display: inline-flex; justify-self: center; line-height: 0; }
   .plan-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 0 0 8px 4px; }
-  .plan-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .plan-legend { align-items: center; }
+  .plan-status-chip { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--border-strong); border-radius: 20px; padding: 4px 11px 4px 8px; font-size: 12px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+  .plan-status-chip:hover { background: #f0f3f5; }
+  .plan-status-chip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .plan-status-clear { background: none; border: none; color: var(--cyan-dark); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; }
   .plan-cell { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .plan-cell a { color: var(--cyan-dark); }
   .plan-cost { font-size: 15px; font-weight: 700; color: var(--navy); text-align: right; }
@@ -418,6 +422,7 @@ window.APPCHECK_DEBUG = false;
   let viewMode = 'planning'; // 'planning' | 'cards' | 'timeline'
   let planningYear = new Date().getFullYear(); // 'all' or a year number
   let planningYearChosen = false; // true once the user clicks a year tab; until then we auto-pick a sensible default
+  let planStatuses = new Set(); // empty = all statuses
   let planSortDir = 'asc'; // 'asc' = earliest date first, 'desc' = latest first
   let toastMsg = null;
   let toastTimer = null;
@@ -1243,6 +1248,7 @@ window.APPCHECK_DEBUG = false;
       if (!matches) return;
       s.attendances.forEach(a => {
         if (planningYear !== 'all' && a.year !== planningYear) return;
+        if (planStatuses.size && !planStatuses.has(a.status || 'planned')) return;
         rows.push({ show: s, a });
       });
     });
@@ -1322,6 +1328,53 @@ window.APPCHECK_DEBUG = false;
   // ---------- Excel export ----------
   // One worksheet per show year (each attendance filed under its year), so the
   // workbook is naturally "separated by year". Amounts export as raw numbers (USD)
+  const EXPORT_COLS = [
+    { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
+    { wch: 14 }, { wch: 17 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 40 }
+  ];
+  function exportRowFor(s, a) {
+    const num = v => parseFloat(v) || 0;
+    return {
+        'Event': s.name || 'Untitled event',
+        'Location': s.location || '',
+        'Type': typeLabel(showType(s)),
+        'Status': (a.status || 'planned').replace('-', ' '),
+        'Start date': a.startDate || '',
+        'End date': a.endDate || '',
+        'Booth #': a.boothNumber || '',
+        'Booth size': a.boothSize || '',
+        'Booth layout': a.boothLayout || '',
+        'Reps': (a.reps || []).map(repName).join(', '),
+        'Booth rental ($)': num(a.boothRentalCost),
+        'Booth setup ($)': num(a.boothSetupCost),
+        'Other costs ($)': num(a.otherCosts),
+        'Total expenses ($)': calcExpenses(a),
+        'Sales ($)': num(a.salesGenerated),
+        'Pipeline ($)': num(a.projectedPipeline),
+        'ROI ($)': calcROI(a),
+        'Rating': s.rating || '',
+        'Website': s.website || '',
+        'Contact name': s.contactName || '',
+        'Contact email': s.contactEmail || '',
+        'Notes': a.notes || ''
+    };
+  }
+
+  // Exports exactly what the Planning view is showing (year, type, status, search, sort).
+  function exportPlanningToExcel() {
+    if (typeof XLSX === 'undefined') { showToast('Excel library still loading — try again in a moment'); return; }
+    const rows = getPlanningRows();
+    if (!rows.length) { showToast('Nothing to export for this filter'); return; }
+    const ws = XLSX.utils.json_to_sheet(rows.map(({ show, a }) => exportRowFor(show, a)));
+    ws['!cols'] = EXPORT_COLS;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, planningYear === 'all' ? 'All years' : String(planningYear));
+    const stamp = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `Events_Filtered_${stamp}.xlsx`);
+    showToast(`Exported ${rows.length} ${rows.length === 1 ? 'event' : 'events'} to Excel`);
+  }
+
   // so Excel can total them.
   function exportToExcel() {
     if (typeof XLSX === 'undefined') { showToast('Excel library still loading — try again in a moment'); return; }
@@ -1340,36 +1393,9 @@ window.APPCHECK_DEBUG = false;
     years.forEach(y => {
       const rows = byYear[y]
         .sort((r1, r2) => (r1.a.startDate || '').localeCompare(r2.a.startDate || '') || r1.s.name.localeCompare(r2.s.name))
-        .map(({ s, a }) => ({
-          'Event': s.name || 'Untitled event',
-          'Location': s.location || '',
-          'Type': typeLabel(showType(s)),
-          'Status': (a.status || 'planned').replace('-', ' '),
-          'Start date': a.startDate || '',
-          'End date': a.endDate || '',
-          'Booth #': a.boothNumber || '',
-          'Booth size': a.boothSize || '',
-          'Booth layout': a.boothLayout || '',
-          'Reps': (a.reps || []).map(repName).join(', '),
-          'Booth rental ($)': num(a.boothRentalCost),
-          'Booth setup ($)': num(a.boothSetupCost),
-          'Other costs ($)': num(a.otherCosts),
-          'Total expenses ($)': calcExpenses(a),
-          'Sales ($)': num(a.salesGenerated),
-          'Pipeline ($)': num(a.projectedPipeline),
-          'ROI ($)': calcROI(a),
-          'Rating': s.rating || '',
-          'Website': s.website || '',
-          'Contact name': s.contactName || '',
-          'Contact email': s.contactEmail || '',
-          'Notes': a.notes || ''
-        }));
+        .map(({ s, a }) => exportRowFor(s, a));
       const ws = XLSX.utils.json_to_sheet(rows);
-      ws['!cols'] = [
-        { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
-        { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
-        { wch: 14 }, { wch: 17 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 40 }
-      ];
+      ws['!cols'] = EXPORT_COLS;
       XLSX.utils.book_append_sheet(wb, ws, String(y));
     });
     const stamp = new Date().toISOString().slice(0, 10);
@@ -1669,10 +1695,13 @@ window.APPCHECK_DEBUG = false;
         <button class="plan-sort-toggle" id="plan-sort-toggle" title="Toggle date order">
           <i class="ti ti-arrows-sort"></i> ${planSortDir==='asc' ? 'Earliest first' : 'Latest first'}
         </button>
+        <button class="plan-sort-toggle" id="plan-export-btn" style="margin-left:0" title="Export the list as shown to Excel"><i class="ti ti-file-spreadsheet"></i> Export to Excel</button>
       </div>`;
 
+    const legend = `<div class="plan-legend"><span class="plan-legend-label">Filter by status:</span>${[["committed","Committed"],["planned","Planned"],["attended","Attended"],["not-planned","Not planned"]].map(([k,l]) => `<button type="button" class="plan-status-chip ${planStatuses.has(k)?'active':''}" data-plan-status="${k}" aria-pressed="${planStatuses.has(k)}">${statusIconSvg(k,16)} ${l}</button>`).join("")}${planStatuses.size ? `<button type="button" class="plan-status-clear" id="plan-status-clear">Clear</button>` : ''}</div>`;
+
     if (!rows.length) {
-      return yearTabs + summary + `<div class="empty-state"><p>${shows.length ? 'No events for this year or filter.' : 'No events yet. Add your first one to get started.'}</p></div>`;
+      return yearTabs + summary + legend + `<div class="empty-state"><p>${shows.length ? 'No events for this year or filter.' : 'No events yet. Add your first one to get started.'}</p></div>`;
     }
 
     const list = rows.map(({show, a}) => {
@@ -1695,7 +1724,6 @@ window.APPCHECK_DEBUG = false;
         </div>`;
     }).join('');
 
-    const legend = `<div class="plan-legend">${[["committed","Committed"],["planned","Planned"],["attended","Attended"],["not-planned","Not planned"]].map(([k,l]) => `<span>${statusIconSvg(k,16)} ${l}</span>`).join("")}</div>`;
     const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Type</span><span title="Status"></span></div>`;
     return yearTabs + summary + legend + head + `<div class="plan-list">${list}</div>`;
   }
@@ -2201,6 +2229,13 @@ window.APPCHECK_DEBUG = false;
         render();
       });
     });
+    on('#plan-export-btn', 'click', exportPlanningToExcel);
+    app.querySelectorAll('[data-plan-status]').forEach(btn => btn.addEventListener('click', () => {
+      const k = btn.getAttribute('data-plan-status');
+      if (planStatuses.has(k)) planStatuses.delete(k); else planStatuses.add(k);
+      render();
+    }));
+    on('#plan-status-clear', 'click', () => { planStatuses.clear(); render(); });
     on('#plan-sort-toggle', 'click', () => { planSortDir = planSortDir === 'asc' ? 'desc' : 'asc'; render(); });
 
     app.querySelectorAll('[data-open-show]').forEach(card => {
