@@ -202,7 +202,7 @@
   .plan-sort-toggle:hover { background: #f0f3f5; }
   .plan-list { display: flex; flex-direction: column; gap: 8px; }
   .plan-row {
-    display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px minmax(150px,1fr) 100px 28px; align-items: center; gap: 14px;
+    display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px minmax(150px,1fr) 80px 100px 28px; align-items: center; gap: 14px;
     padding: 13px 16px; background: var(--card-bg); border: 1px solid var(--border);
     border-left: 4px solid var(--cyan); border-radius: var(--radius); cursor: pointer;
     box-shadow: var(--shadow-sm); transition: all .12s ease;
@@ -215,7 +215,7 @@
   .plan-name { font-size: 15px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 8px; }
   .plan-yearpill { font-size: 11px; font-weight: 700; background: rgba(0,176,219,0.12); color: var(--cyan-dark); padding: 1px 7px; border-radius: 10px; }
   .plan-loc { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px minmax(150px,1fr) 100px 28px; gap: 14px; margin-bottom: 6px; }
+  .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px minmax(150px,1fr) 80px 100px 28px; gap: 14px; margin-bottom: 6px; }
   .plan-head > :last-child { text-align: center; }
   .plan-status-icon { display: inline-flex; justify-self: center; line-height: 0; }
   .plan-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 0 0 8px 4px; }
@@ -486,6 +486,7 @@ window.APPCHECK_DEBUG = false;
       boothLayout: 'medium',
       boothStyle: '',
       optimaRequired: false,
+      optimaDetails: '',
       boothRentalCost: '',
       boothRentalYear: new Date().getFullYear(),
       boothSetupCost: '',
@@ -1343,7 +1344,7 @@ window.APPCHECK_DEBUG = false;
   // workbook is naturally "separated by year". Amounts export as raw numbers (USD)
   const EXPORT_COLS = [
     { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
-    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 28 }, { wch: 15 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
+    { wch: 8 }, { wch: 11 }, { wch: 12 }, { wch: 28 }, { wch: 15 }, { wch: 30 }, { wch: 24 }, { wch: 15 }, { wch: 15 },
     { wch: 14 }, { wch: 17 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 40 }
   ];
   function exportRowFor(s, a) {
@@ -1360,6 +1361,7 @@ window.APPCHECK_DEBUG = false;
         'Booth layout': a.boothLayout || '',
         'Booth style': a.boothStyle || '',
         'Optima display': a.optimaRequired ? 'Yes' : 'No',
+        'Optima details': a.optimaRequired ? (a.optimaDetails || '') : '',
         'Reps': (a.reps || []).map(repName).join(', '),
         'Booth rental ($)': num(a.boothRentalCost),
         'Booth setup ($)': num(a.boothSetupCost),
@@ -1499,6 +1501,7 @@ window.APPCHECK_DEBUG = false;
             boothNumber: String(get(['booth #', 'booth number', 'booth'])).trim(),
             boothSize: String(get(['booth size'])).trim(),
             boothStyle: String(get(['booth style'])).trim(),
+            optimaDetails: String(get(['optima details'])).trim(),
             optimaRequired: /^(yes|y|true|1|x)$/i.test(String(get(['optima display', 'optima required', 'optima'])).trim()),
             boothLayout: get(['booth layout', 'layout']) ? importParseLayout(get(['booth layout', 'layout'])) : '',
             repsRaw: String(get(['reps', 'rep', 'representatives'])).trim(),
@@ -1578,6 +1581,7 @@ window.APPCHECK_DEBUG = false;
       if (p.boothLayout) a.boothLayout = p.boothLayout;
       if (p.boothStyle) a.boothStyle = p.boothStyle;
       if (p.optimaRequired) a.optimaRequired = true;
+      if (p.optimaDetails) a.optimaDetails = p.optimaDetails;
       if (p.repsRaw) a.reps = resolveReps(p.repsRaw);
       if (p.boothRentalCost !== '') a.boothRentalCost = p.boothRentalCost;
       if (p.boothSetupCost !== '') a.boothSetupCost = p.boothSetupCost;
@@ -1739,12 +1743,13 @@ window.APPCHECK_DEBUG = false;
           <div class="plan-cell">${esc(a.boothSize || '') || '—'}</div>
           <div class="plan-cell">${esc(a.boothNumber || '') || '—'}</div>
           <div class="plan-cell" title="${esc(a.boothStyle || '')}">${esc(a.boothStyle || '') || '—'}</div>
+          <div class="plan-cell" title="${esc(a.optimaRequired ? (a.optimaDetails || '') : '')}">${a.optimaRequired ? '<strong style="color:var(--cyan-dark)">Yes</strong>' : 'No'}</div>
           <span class="pill type-${showType(show)}">${esc(typeLabel(showType(show)))}</span>
           <span class="plan-status-icon" title="${esc(st.replace("-"," "))}" aria-label="${esc(st.replace("-"," "))}">${statusIconSvg(st)}</span>
         </div>`;
     }).join('');
 
-    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Booth style</span><span>Type</span><span title="Status"></span></div>`;
+    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Booth style</span><span>Optima</span><span>Type</span><span title="Status"></span></div>`;
     return yearTabs + summary + legend + head + `<div class="plan-list">${list}</div>`;
   }
 
@@ -1938,6 +1943,10 @@ window.APPCHECK_DEBUG = false;
               <option value="yes" ${att.optimaRequired?'selected':''}>Yes</option>
             </select>
           </div>
+          ${att.optimaRequired ? `<div class="field">
+            <label>Optima display details</label>
+            <textarea id="f-optima-details" data-att="${att.id}" placeholder="e.g. quantity, model, power/space needs, shipping">${esc(att.optimaDetails || '')}</textarea>
+          </div>` : ''}
 
           <div class="field-row triple">
             <div class="field">
@@ -2349,11 +2358,13 @@ window.APPCHECK_DEBUG = false;
     bindAtt('f-status', 'status');
     bindAtt('f-layout', 'boothLayout');
     bindAtt('f-boothstyle', 'boothStyle');
+    bindAtt('f-optima-details', 'optimaDetails');
     const optimaBox = document.getElementById('f-optima');
     if (optimaBox) optimaBox.addEventListener('change', (e) => {
       const s = getModalShow(); if (!s) return;
       const a = s.attendances.find(a => a.id === optimaBox.getAttribute('data-att')); if (!a) return;
       a.optimaRequired = e.target.value === 'yes';
+      setTimeout(render, 0);
     });
     bindAtt('f-boothnum', 'boothNumber');
     bindAtt('f-boothsize', 'boothSize');
