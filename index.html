@@ -217,11 +217,9 @@
   .plan-loc { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .plan-head { padding: 0 16px 0 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: grid; grid-template-columns: 150px minmax(170px,1.4fr) minmax(100px,1fr) minmax(130px,1fr) 80px 70px 100px 28px; gap: 14px; margin-bottom: 6px; }
   .plan-head > :last-child { text-align: center; }
-  .plan-status-icon { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; justify-self: center; }
-  .plan-status-icon.committed { background: var(--green-bg); color: var(--green); }
-  .plan-status-icon.planned { background: var(--amber-bg); color: var(--amber); }
-  .plan-status-icon.attended { background: rgba(0,176,219,0.15); color: var(--cyan-dark); }
-  .plan-status-icon.not-planned { background: #eef1f3; color: var(--text-muted); }
+  .plan-status-icon { display: inline-flex; justify-self: center; line-height: 0; }
+  .plan-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 0 0 8px 4px; }
+  .plan-legend span { display: inline-flex; align-items: center; gap: 5px; }
   .plan-cell { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .plan-cell a { color: var(--cyan-dark); }
   .plan-cost { font-size: 15px; font-weight: 700; color: var(--navy); text-align: right; }
@@ -1619,6 +1617,22 @@ window.APPCHECK_DEBUG = false;
     `;
   }
 
+  // Distinct SVG status icons (no icon-font dependency): committed / planned / attended / not planned.
+  function statusIconSvg(st, size) {
+    const n = size || 22;
+    const open = `<svg width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true">`;
+    switch (st) {
+      case 'committed': // solid green circle with check
+        return open + `<circle cx="12" cy="12" r="11" fill="#1f9d6b"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      case 'attended': // solid blue circle with flag
+        return open + `<circle cx="12" cy="12" r="11" fill="#0098bd"/><path d="M8.5 17.5V6.5M8.5 7h7.5l-1.8 2.6L16 12.2H8.5" fill="#fff" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      case 'not-planned': // grey dashed circle with dash
+        return open + `<circle cx="12" cy="12" r="10" fill="none" stroke="#9aa7b0" stroke-width="2" stroke-dasharray="3 3"/><path d="M8 12h8" stroke="#9aa7b0" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+      default: // planned: amber outlined clock
+        return open + `<circle cx="12" cy="12" r="10" fill="#fdf1dc" stroke="#d98e1f" stroke-width="2"/><path d="M12 6.8V12l3.4 2" fill="none" stroke="#d98e1f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+  }
+
   function renderPlanning() {
     // Default year: if the user hasn't picked one and the current year has no events,
     // open on the nearest upcoming year with events (else the latest year).
@@ -1677,12 +1691,13 @@ window.APPCHECK_DEBUG = false;
           <div class="plan-cell">${esc(a.boothSize || '') || '—'}</div>
           <div class="plan-cell">${esc(a.boothNumber || '') || '—'}</div>
           <span class="pill type-${showType(show)}">${esc(typeLabel(showType(show)))}</span>
-          <span class="plan-status-icon ${st}" title="${esc(st.replace("-"," "))}" aria-label="${esc(st.replace("-"," "))}"><i class="ti ${({committed:"ti-circle-check",planned:"ti-clock",attended:"ti-flag",'not-planned':"ti-ban"})[st] || "ti-circle"}"></i></span>
+          <span class="plan-status-icon" title="${esc(st.replace("-"," "))}" aria-label="${esc(st.replace("-"," "))}">${statusIconSvg(st)}</span>
         </div>`;
     }).join('');
 
-    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Type</span><span title="Status"><i class="ti ti-flag"></i></span></div>`;
-    return yearTabs + summary + head + `<div class="plan-list">${list}</div>`;
+    const legend = `<div class="plan-legend">${[["committed","Committed"],["planned","Planned"],["attended","Attended"],["not-planned","Not planned"]].map(([k,l]) => `<span>${statusIconSvg(k,16)} ${l}</span>`).join("")}</div>`;
+    const head = `<div class="plan-head"><span>Date</span><span>Event</span><span>Location</span><span>Contact email</span><span>Booth size</span><span>Booth #</span><span>Type</span><span title="Status"></span></div>`;
+    return yearTabs + summary + legend + head + `<div class="plan-list">${list}</div>`;
   }
 
   function renderTimeline() {
